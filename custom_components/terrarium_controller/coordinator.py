@@ -63,8 +63,8 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         max_temp = float(self.settings[CONF_MAX_TEMPERATURE])
         max_humidity = float(self.settings[CONF_MAX_HUMIDITY])
         humidity_band = float(self.settings[CONF_HUMIDITY_HYSTERESIS])
-        heater_state = self._is_on(self.settings[CONF_HEATER])
-        fan_state = self._is_on(self.settings[CONF_FAN])
+        heater_state = self._is_on(CONF_HEATER)
+        fan_state = self._is_on(CONF_FAN)
         overheating = temperature >= max_temp
 
         if overheating:
