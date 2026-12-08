@@ -1,7 +1,7 @@
 {
   "domain": "terrarium_controller",
   "name": "Terrarium Controller",
-  "codeowners": ["@ScottParkin83"],
+  "codeowners": ["@YOUR_GITHUB_USERNAME"],
   "config_flow": true,
   "documentation": "https://github.com/YOUR_GITHUB_USERNAME/terrarium-controller#readme",
   "issue_tracker": "https://github.com/YOUR_GITHUB_USERNAME/terrarium-controller/issues",

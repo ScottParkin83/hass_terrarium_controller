@@ -67,7 +67,7 @@ def _schema(defaults: dict) -> vol.Schema:
     )
 
 
-class TerrariumConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Set up a terrarium controller from Home Assistant's UI."""
 
     VERSION = 1
