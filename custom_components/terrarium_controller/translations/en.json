@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up terrarium control",
+        "description": "Choose your sensors and devices, then set temperature and humidity limits. Control starts automatically after setup. The fan can lower excess humidity but cannot add moisture.",
+        "data": {
+          "name": "Terrarium name",
+          "temperature_sensor": "Temperature sensor",
+          "humidity_sensor": "Humidity sensor",
+          "heater": "Heater switch",
+          "fan": "Ventilation fan",
+          "target_temperature": "Target temperature (°C)",
+          "temperature_hysteresis": "Temperature deadband (°C)",
+          "max_temperature": "Maximum safe temperature (°C)",
+          "max_humidity": "Maximum humidity (%RH)",
+          "humidity_hysteresis": "Humidity deadband (%RH)"
+        }
+      }
+    },
+    "error": {
+        "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Terrarium control settings",
+        "description": "Update entity selections and control thresholds. Changes take effect after the integration reloads.",
+        "data": {
+          "name": "Terrarium name",
+          "temperature_sensor": "Temperature sensor",
+          "humidity_sensor": "Humidity sensor",
+          "heater": "Heater switch",
+          "fan": "Ventilation fan",
+          "target_temperature": "Target temperature (°C)",
+          "temperature_hysteresis": "Temperature deadband (°C)",
+          "max_temperature": "Maximum safe temperature (°C)",
+          "max_humidity": "Maximum humidity (%RH)",
+          "humidity_hysteresis": "Humidity deadband (%RH)"
+        }
+      }
+    },
+    "error": {
+        "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband."
+    }
+  }
+}
