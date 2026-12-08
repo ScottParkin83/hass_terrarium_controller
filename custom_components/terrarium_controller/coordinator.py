@@ -116,6 +116,9 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         overheating = temperature >= max_temp
         below_minimum = temperature <= minimum_temperature
 
+        # Determine heating independently from humidity ventilation.
+        # Humidity fan requests must not turn off heating. Safety cutoff and
+        # upper-temperature thresholds remain valid reasons to turn heating off.
         if overheating:
             heater_on = False
         elif below_minimum:
@@ -134,9 +137,9 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
 
         temperature_cooling_request = temperature >= upper_temperature
         fan_on = overheating or temperature_cooling_request or humidity_request
-        # Preserve minimum heating even when the fan must ventilate or cool.
-        if fan_on and not below_minimum:
-            heater_on = False
+        # The fan is evaluated independently. Safety or upper-temperature cooling
+        # still turns heating off through the heater logic above; a humidity fan
+        # request alone must not disable heating.
 
         fan_reasons = []
         if overheating:
@@ -165,10 +168,15 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             heater_reason = "Heater is off because the maximum safety temperature was reached"
         elif below_minimum:
             heater_reason = "Temperature is at or below the minimum heating threshold; heating stays on even while the fan runs"
-        elif fan_on:
-            heater_reason = "Heating is paused while ventilation runs"
         elif temperature >= upper_temperature:
             heater_reason = "Heater is off above the upper temperature threshold"
+        elif humidity_request:
+            # A humidity fan request does not participate in heater hysteresis.
+            heater_reason = (
+                "Temperature is in the deadband; the heater keeps its previous on state while the humidity fan runs"
+                if heater_state
+                else "Temperature is in the deadband; the heater keeps its previous off state while the humidity fan runs"
+            )
         elif heater_state:
             heater_reason = "Temperature is in the deadband; the heater keeps its previous on state"
         else:
@@ -183,8 +191,10 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             status, reason = "safety ventilation", f"Temperature reached the configured {max_temp:g} °C cutoff; heat is off and ventilation is on"
         elif not success:
             status, reason = "control error", "A device service call failed; check the selected entities and Home Assistant logs"
-        elif heater_on and fan_on:
+        elif heater_on and fan_on and below_minimum:
             status, reason = "heating and ventilating", "Temperature is at or below the minimum heating threshold, so the heater stays on while the fan responds to its cooling or humidity request"
+        elif heater_on and fan_on:
+            status, reason = "heating and ventilating", "Temperature is in the deadband, so the heater keeps its previous state independently of the humidity fan request"
         elif fan_on and humidity_request and temperature < target + temp_band:
             status, reason = "ventilating", "Humidity is above its configured maximum; the mister is not installed and low humidity cannot be corrected"
         elif fan_on:
