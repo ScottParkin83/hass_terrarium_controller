@@ -9,7 +9,7 @@ from homeassistant.const import ATTR_ENTITY_ID, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from homeassistant.util.unit_conversion import convert
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import (
     CONF_ENABLED,
@@ -131,7 +131,9 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             return None
         unit = (state.attributes.get("unit_of_measurement") if state else None) or UnitOfTemperature.CELSIUS
         if unit == UnitOfTemperature.FAHRENHEIT:
-            value = convert(value, UnitOfTemperature.FAHRENHEIT, UnitOfTemperature.CELSIUS)
+            value = TemperatureConverter.convert(
+                value, UnitOfTemperature.FAHRENHEIT, UnitOfTemperature.CELSIUS
+            )
         elif unit != UnitOfTemperature.CELSIUS:
             _LOGGER.warning("Terrarium temperature sensor %s reports unexpected unit %s", entity_id, unit)
             return None
