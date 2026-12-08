@@ -46,32 +46,81 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
 
     async def _async_update_data(self) -> dict:
         """Apply one control cycle and publish its status."""
-        if not self.enabled:
-            await self._set_output(CONF_HEATER, False)
-            await self._set_output(CONF_FAN, False)
-            return {"status": "paused", "temperature": None, "humidity": None, "reason": "Controller is paused"}
-
         temperature = self._temperature_celsius()
         humidity = self._humidity()
-        if temperature is None:
-            await self._set_output(CONF_HEATER, False)
-            await self._set_output(CONF_FAN, False)
-            return {"status": "sensor unavailable", "temperature": None, "humidity": humidity, "reason": "Temperature sensor is missing or unavailable; outputs are off"}
-
         target = float(self.settings[CONF_TARGET_TEMPERATURE])
         temp_band = float(self.settings[CONF_TEMPERATURE_HYSTERESIS])
         max_temp = float(self.settings[CONF_MAX_TEMPERATURE])
         max_humidity = float(self.settings[CONF_MAX_HUMIDITY])
         humidity_band = float(self.settings[CONF_HUMIDITY_HYSTERESIS])
+        minimum_temperature = target - temp_band
+        upper_temperature = target + temp_band
+        humidity_fan_stop = max_humidity - humidity_band
+        details = {
+            "automatic_control_enabled": self.enabled,
+            "temperature": temperature,
+            "temperature_unit": "°C",
+            "humidity": humidity,
+            "humidity_unit": "%RH",
+            "temperature_sensor_valid": temperature is not None,
+            "humidity_sensor_valid": humidity is not None,
+            "temperature_sensor_entity": self.settings[CONF_TEMPERATURE_SENSOR],
+            "humidity_sensor_entity": self.settings[CONF_HUMIDITY_SENSOR],
+            "heater_entity": self.settings[CONF_HEATER],
+            "fan_entity": self.settings[CONF_FAN],
+            "temperature_target": target,
+            "temperature_minimum_threshold": minimum_temperature,
+            "temperature_upper_threshold": upper_temperature,
+            "temperature_deadband": temp_band,
+            "temperature_safety_cutoff": max_temp,
+            "humidity_maximum": max_humidity,
+            "humidity_fan_start_threshold": max_humidity,
+            "humidity_fan_stop_threshold": humidity_fan_stop,
+            "humidity_deadband": humidity_band,
+            "control_interval_seconds": int(UPDATE_INTERVAL.total_seconds()),
+        }
+        if not self.enabled:
+            await self._set_output(CONF_HEATER, False)
+            await self._set_output(CONF_FAN, False)
+            return {
+                **details,
+                "status": "paused",
+                "reason": "Controller is paused; both controlled outputs are commanded off",
+                "heater_reason": "Automatic control is paused",
+                "fan_reason": "Automatic control is paused",
+                "humidity_reason": "Automatic control is paused",
+                "heater_requested": False,
+                "fan_requested": False,
+                "heater_state_reported": self._is_on(CONF_HEATER),
+                "fan_state_reported": self._is_on(CONF_FAN),
+            }
+
+        if temperature is None:
+            await self._set_output(CONF_HEATER, False)
+            await self._set_output(CONF_FAN, False)
+            return {
+                **details,
+                "status": "sensor unavailable",
+                "reason": "Temperature sensor is missing, unavailable, or reports an unsupported unit; both outputs are commanded off",
+                "heater_reason": "Temperature reading is unavailable, so the heater is commanded off",
+                "fan_reason": "Temperature reading is unavailable, so ventilation is commanded off",
+                "humidity_reason": "Humidity reading is shown when available, but automatic ventilation is paused because temperature is unavailable",
+                "heater_requested": False,
+                "fan_requested": False,
+                "heater_state_reported": self._is_on(CONF_HEATER),
+                "fan_state_reported": self._is_on(CONF_FAN),
+            }
+
         heater_state = self._is_on(CONF_HEATER)
         fan_state = self._is_on(CONF_FAN)
         overheating = temperature >= max_temp
+        below_minimum = temperature <= minimum_temperature
 
         if overheating:
             heater_on = False
-        elif temperature <= target - temp_band:
+        elif below_minimum:
             heater_on = True
-        elif temperature >= target + temp_band:
+        elif temperature >= upper_temperature:
             heater_on = False
         else:
             heater_on = heater_state
@@ -79,14 +128,51 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         humidity_request = False
         if humidity is not None:
             if fan_state:
-                humidity_request = humidity > max_humidity - humidity_band
+                humidity_request = humidity > humidity_fan_stop
             else:
                 humidity_request = humidity >= max_humidity
 
-        fan_on = overheating or temperature >= target + temp_band or humidity_request
-        # When humidity or temperature calls for ventilation, pause heating.
-        if fan_on:
+        temperature_cooling_request = temperature >= upper_temperature
+        fan_on = overheating or temperature_cooling_request or humidity_request
+        # Preserve minimum heating even when the fan must ventilate or cool.
+        if fan_on and not below_minimum:
             heater_on = False
+
+        fan_reasons = []
+        if overheating:
+            fan_reasons.append("maximum safety temperature reached")
+        elif temperature_cooling_request:
+            fan_reasons.append("temperature is above the upper control threshold")
+        if humidity_request:
+            fan_reasons.append("humidity is above the fan start threshold")
+        if not fan_reasons:
+            fan_reasons.append(
+                "humidity reading is unavailable; fan is not needed for temperature"
+                if humidity is None
+                else "fan is not currently needed"
+            )
+
+        if humidity is None:
+            humidity_reason = "Humidity control is suspended because its sensor is unavailable or out of range"
+        elif humidity_request:
+            humidity_reason = "Humidity has reached the fan start threshold or has not yet fallen to the fan stop threshold"
+        elif humidity < humidity_fan_stop:
+            humidity_reason = "Humidity is below the fan stop threshold"
+        else:
+            humidity_reason = "Humidity is between the fan start and stop thresholds"
+
+        if overheating:
+            heater_reason = "Heater is off because the maximum safety temperature was reached"
+        elif below_minimum:
+            heater_reason = "Temperature is at or below the minimum heating threshold; heating stays on even while the fan runs"
+        elif fan_on:
+            heater_reason = "Heating is paused while ventilation runs"
+        elif temperature >= upper_temperature:
+            heater_reason = "Heater is off above the upper temperature threshold"
+        elif heater_state:
+            heater_reason = "Temperature is in the deadband; the heater keeps its previous on state"
+        else:
+            heater_reason = "Temperature is in the deadband; the heater keeps its previous off state"
 
         success = await self._set_output(CONF_HEATER, heater_on)
         success = await self._set_output(CONF_FAN, fan_on) and success
@@ -97,6 +183,8 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             status, reason = "safety ventilation", f"Temperature reached the configured {max_temp:g} °C cutoff; heat is off and ventilation is on"
         elif not success:
             status, reason = "control error", "A device service call failed; check the selected entities and Home Assistant logs"
+        elif heater_on and fan_on:
+            status, reason = "heating and ventilating", "Temperature is at or below the minimum heating threshold, so the heater stays on while the fan responds to its cooling or humidity request"
         elif fan_on and humidity_request and temperature < target + temp_band:
             status, reason = "ventilating", "Humidity is above its configured maximum; the mister is not installed and low humidity cannot be corrected"
         elif fan_on:
@@ -105,21 +193,24 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             status, reason = "heating", "Temperature is below the configured heating band"
         elif humidity is None:
             status, reason = "humidity sensor unavailable", "Temperature control is active; humidity ventilation is suspended until the humidity sensor reports a valid value"
-        elif humidity < max_humidity - humidity_band:
+        elif humidity < humidity_fan_stop:
             status, reason = "holding", "Temperature is in range; humidity is below the fan ventilation threshold"
         else:
             status, reason = "holding", "Temperature is in range"
 
         return {
+            **details,
             "status": status,
-            "temperature": temperature,
-            "humidity": humidity,
             "heater_on": heater_on,
             "fan_on": fan_on,
             "reason": reason,
-            "temperature_target": target,
-            "temperature_safety_cutoff": max_temp,
-            "humidity_maximum": max_humidity,
+            "heater_reason": heater_reason,
+            "fan_reason": "; ".join(fan_reasons),
+            "humidity_reason": humidity_reason,
+            "heater_requested": heater_on,
+            "fan_requested": fan_on,
+            "heater_state_reported": self._is_on(CONF_HEATER),
+            "fan_state_reported": self._is_on(CONF_FAN),
         }
 
     def _temperature_celsius(self) -> float | None:

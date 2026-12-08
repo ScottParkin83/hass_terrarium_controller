@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up terrarium control",
-        "description": "Choose your sensors and devices, then set temperature and humidity limits. Control starts automatically after setup. The fan can lower excess humidity but cannot add moisture.",
+        "description": "Choose your sensors and devices, then set temperature and humidity limits. The lower heating threshold is target minus deadband; below it, the heater stays on even if ventilation is running. Control starts automatically after setup. The fan can lower excess humidity but cannot add moisture.",
         "data": {
           "name": "Terrarium name",
           "temperature_sensor": "Temperature sensor",
@@ -26,7 +26,7 @@
     "step": {
       "init": {
         "title": "Terrarium control settings",
-        "description": "Update entity selections and control thresholds. Changes take effect after the integration reloads.",
+        "description": "Update entity selections and control thresholds. Changes take effect immediately.",
         "data": {
           "name": "Terrarium name",
           "temperature_sensor": "Temperature sensor",
