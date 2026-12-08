@@ -8,8 +8,8 @@ Home Assistant custom integration that automatically controls one heater switch 
 - Turns the heater off at a separately configured maximum safe temperature and runs ventilation as a safety response.
 - Runs the fan when humidity exceeds its configured maximum, then stops at the lower edge of its humidity deadband.
 - Also runs ventilation to cool when temperature rises above the upper edge of the temperature deadband.
-- Prevents the heater and ordinary ventilation from running against one another. If excess humidity requires ventilation, ventilation takes priority and heating pauses until humidity falls.
-- Adds an **Automatic control** switch to pause or resume regulation and a **Control status** sensor that explains the current action.
+- Controls heating independently from humidity ventilation; heating can remain on while ventilation runs, except when the temperature safety cutoff or cooling threshold requires it off.
+- Adds an **Automatic control** switch to pause or resume regulation, a **Control status** sensor, and **Heating decision** and **Ventilation decision** sensors. Each decision sensor reports the requested on/off state and includes its reason and reported device state as attributes.
 - Re-reads sensors and applies control about every 15 seconds.
 
 The fan can reduce excess humidity only when the surrounding air and enclosure conditions allow it; if incoming air is wetter, ventilation may not lower humidity. This version uses the in-enclosure sensor only and does not check outside humidity. It cannot raise humidity. A mister is intentionally not part of this version; that control can be added later as a separately configured actuator with its own safeguards. Lights are also left for a future extension.
@@ -31,7 +31,7 @@ The fan can reduce excess humidity only when the surrounding air and enclosure c
 1. Copy the `custom_components/terrarium_controller` folder into the `custom_components` folder under your Home Assistant configuration directory. Create `custom_components` if it does not exist.
 2. Restart Home Assistant.
 3. Open **Settings → Devices & services → Add integration**, search for **Terrarium Controller**, and complete the form.
-4. Review the created **Automatic control** switch and **Control status** sensor. The controller starts when setup completes.
+4. Review the created **Automatic control** switch and status/decision sensors. The controller starts when setup completes.
 
 ### HACS / Home Assistant Marketplace
 
@@ -68,7 +68,7 @@ The maximum safe temperature must be above the target plus its deadband. Confirm
 | Temperature at or below target minus deadband | On, unless safety cutoff is reached | Off |
 | Temperature at or above target plus deadband | Off | On to cool |
 | Temperature inside the deadband | Keep current heater state | Humidity logic applies |
-| Humidity at or above its configured maximum | Off while ventilation runs | On |
+| Humidity at or above its configured maximum | Temperature control applies | On |
 | Humidity falls to maximum minus humidity deadband | Temperature logic resumes | Off unless cooling is needed |
 | Temperature sensor unavailable or invalid | Off | Off |
 | Temperature reaches maximum safe temperature | Off | On |
@@ -94,7 +94,7 @@ These are examples only. Replace them with the entity IDs and values in your own
 
 ## Project layout
 
-`custom_components/terrarium_controller/` contains the integration, visual setup flow, regulation logic, controller switch, status sensor, and translations. `hacs.json` provides HACS / Marketplace repository metadata. Replace the GitHub placeholders in `manifest.json` before publishing.
+`custom_components/terrarium_controller/` contains the integration, visual setup flow, regulation logic, controller switch, status and decision sensors, and translations. `hacs.json` provides HACS / Marketplace repository metadata. Replace the GitHub placeholders in `manifest.json` before publishing.
 
 ## License
 
