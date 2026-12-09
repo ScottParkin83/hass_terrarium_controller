@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up terrarium control",
-        "description": "Choose your sensors and devices, then set temperature and humidity limits. The lower heating threshold is target minus deadband; below it, the heater stays on even if ventilation is running. Control starts automatically after setup. The fan can lower excess humidity but cannot add moisture.",
+        "description": "Choose your sensors and devices, then set temperature and humidity limits. The lower heating threshold is target minus deadband; below it, the heater stays on even if ventilation is running. Set local-time night mode hours to suppress ventilation; the maximum-temperature safety cutoff can still run the fan. Control starts automatically after setup. The fan can lower excess humidity but cannot add moisture.",
         "data": {
           "name": "Terrarium name",
           "temperature_sensor": "Temperature sensor",
@@ -14,19 +14,22 @@
           "temperature_hysteresis": "Temperature deadband (°C)",
           "max_temperature": "Maximum safe temperature (°C)",
           "max_humidity": "Maximum humidity (%RH)",
-          "humidity_hysteresis": "Humidity deadband (%RH)"
+          "humidity_hysteresis": "Humidity deadband (%RH)",
+          "night_start": "Night mode start time",
+          "night_end": "Night mode end time"
         }
       }
     },
     "error": {
-        "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband."
+        "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband.",
+        "night_times_must_differ": "Night mode start and end times must be different."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Terrarium control settings",
-        "description": "Update entity selections and control thresholds. Changes take effect immediately.",
+        "description": "Update entity selections, control thresholds, and local-time night mode hours. Night mode suppresses ventilation except at the maximum-temperature safety cutoff. Changes take effect immediately.",
         "data": {
           "name": "Terrarium name",
           "temperature_sensor": "Temperature sensor",
@@ -37,12 +40,15 @@
           "temperature_hysteresis": "Temperature deadband (°C)",
           "max_temperature": "Maximum safe temperature (°C)",
           "max_humidity": "Maximum humidity (%RH)",
-          "humidity_hysteresis": "Humidity deadband (%RH)"
+          "humidity_hysteresis": "Humidity deadband (%RH)",
+          "night_start": "Night mode start time",
+          "night_end": "Night mode end time"
         }
       }
     },
     "error": {
-        "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband."
+        "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband.",
+        "night_times_must_differ": "Night mode start and end times must be different."
     }
   }
 }

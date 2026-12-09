@@ -8,6 +8,7 @@ Home Assistant custom integration that automatically controls one heater switch 
 - Turns the heater off at a separately configured maximum safe temperature and runs ventilation as a safety response.
 - Runs the fan when humidity exceeds its configured maximum, then stops at the lower edge of its humidity deadband.
 - Also runs ventilation to cool when temperature rises above the upper edge of the temperature deadband.
+- Supports a configurable local-time night schedule that suppresses ordinary humidity and cooling ventilation. The maximum-temperature safety cutoff can still run the fan.
 - Controls heating independently from humidity ventilation; heating can remain on while ventilation runs, except when the temperature safety cutoff or cooling threshold requires it off.
 - Adds an **Automatic control** switch to pause or resume regulation, a **Control status** sensor, and **Heating decision** and **Ventilation decision** sensors. Each decision sensor reports the requested on/off state and includes its reason and reported device state as attributes.
 - Re-reads sensors and applies control about every 15 seconds.
@@ -19,7 +20,8 @@ The fan can reduce excess humidity only when the surrounding air and enclosure c
 - Control starts automatically after setup. Add this integration only after verifying the selected entities and limits. Use the **Automatic control** switch to pause it at any time.
 - The heater is switched off if the temperature sensor is unknown, unavailable, nonnumeric, or reports an unsupported unit.
 - The heater is switched off at the configured maximum temperature; the fan is then commanded on.
-- The heater and fan do not run simultaneously during ordinary control. Humidity ventilation takes priority over heating.
+- Heating and ventilation are controlled independently and may run at the same time.
+- Night mode stops ordinary ventilation requests, but the fan still runs if the maximum-temperature safety cutoff is reached.
 - Heater/fan service failures are reported in the integration status and Home Assistant logs.
 - Use an independent thermostat or thermal cutoff for the heater. Software and network devices should not be the only protection against overheating or fire.
 - Choose limits for the species, enclosure, sensor placement, and equipment. Temperature and humidity thresholds have no preset values in the first setup form: enter values that are appropriate for your setup before enabling the integration.
@@ -58,6 +60,7 @@ Select:
 - a fan entity or switch connected to ventilation;
 - a temperature target in °C, a temperature deadband, and a maximum safe temperature;
 - a maximum humidity and humidity deadband.
+- night mode start and end times (default 22:00–06:00 local time; overnight schedules are supported).
 
 The maximum safe temperature must be above the target plus its deadband. Confirm that the selected output entities really control the intended hardware before setup. No entity IDs are built into the integration.
 
@@ -68,13 +71,14 @@ The maximum safe temperature must be above the target plus its deadband. Confirm
 | Temperature at or below target minus deadband | On, unless safety cutoff is reached | Off |
 | Temperature at or above target plus deadband | Off | On to cool |
 | Temperature inside the deadband | Keep current heater state | Humidity logic applies |
-| Humidity at or above its configured maximum | Temperature control applies | On |
+| Humidity at or above its configured maximum | Temperature control applies independently | On, unless night mode is active |
 | Humidity falls to maximum minus humidity deadband | Temperature logic resumes | Off unless cooling is needed |
 | Temperature sensor unavailable or invalid | Off | Off |
 | Temperature reaches maximum safe temperature | Off | On |
+| Night schedule is active | Temperature control applies | Off, except at the maximum safety temperature |
 | Automatic control paused | Off | Off |
 
-The deadbands prevent rapid relay cycling. In the temperature deadband, the heater maintains its existing state; the fan uses the same on/off hysteresis around the humidity limit.
+The deadbands prevent rapid relay cycling. In the temperature deadband, the heater maintains its existing state; the fan uses the same on/off hysteresis around the humidity limit. Night mode uses Home Assistant local time and supports schedules that cross midnight.
 
 ## Example settings
 

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+from datetime import time
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import (
@@ -19,6 +21,8 @@ from .const import (
     CONF_HUMIDITY_SENSOR,
     CONF_MAX_HUMIDITY,
     CONF_MAX_TEMPERATURE,
+    CONF_NIGHT_END,
+    CONF_NIGHT_START,
     CONF_TEMPERATURE_HYSTERESIS,
     CONF_TEMPERATURE_SENSOR,
     CONF_TARGET_TEMPERATURE,
@@ -53,6 +57,14 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         max_temp = float(self.settings[CONF_MAX_TEMPERATURE])
         max_humidity = float(self.settings[CONF_MAX_HUMIDITY])
         humidity_band = float(self.settings[CONF_HUMIDITY_HYSTERESIS])
+        night_start = time.fromisoformat(self.settings.get(CONF_NIGHT_START, "22:00:00"))
+        night_end = time.fromisoformat(self.settings.get(CONF_NIGHT_END, "06:00:00"))
+        local_time = dt_util.now().time().replace(tzinfo=None)
+        night_mode_active = (
+            night_start <= local_time < night_end
+            if night_start < night_end
+            else local_time >= night_start or local_time < night_end
+        )
         minimum_temperature = target - temp_band
         upper_temperature = target + temp_band
         humidity_fan_stop = max_humidity - humidity_band
@@ -77,6 +89,9 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             "humidity_fan_start_threshold": max_humidity,
             "humidity_fan_stop_threshold": humidity_fan_stop,
             "humidity_deadband": humidity_band,
+            "night_mode_active": night_mode_active,
+            "night_mode_start": night_start.isoformat(),
+            "night_mode_end": night_end.isoformat(),
             "control_interval_seconds": int(UPDATE_INTERVAL.total_seconds()),
         }
         if not self.enabled:
@@ -136,7 +151,8 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
                 humidity_request = humidity >= max_humidity
 
         temperature_cooling_request = temperature >= upper_temperature
-        fan_on = overheating or temperature_cooling_request or humidity_request
+        fan_demand = overheating or temperature_cooling_request or humidity_request
+        fan_on = overheating or (fan_demand and not night_mode_active)
         # The fan is evaluated independently. Safety or upper-temperature cooling
         # still turns heating off through the heater logic above; a humidity fan
         # request alone must not disable heating.
@@ -154,6 +170,11 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
                 if humidity is None
                 else "fan is not currently needed"
             )
+        if night_mode_active and not overheating:
+            fan_reasons = [
+                "night mode is active; ventilation is suppressed"
+                + (f" despite demand for {', '.join(fan_reasons)}" if fan_demand else "")
+            ]
 
         if humidity is None:
             humidity_reason = "Humidity control is suspended because its sensor is unavailable or out of range"
@@ -163,6 +184,8 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             humidity_reason = "Humidity is below the fan stop threshold"
         else:
             humidity_reason = "Humidity is between the fan start and stop thresholds"
+        if night_mode_active and humidity_request and not overheating:
+            humidity_reason += "; night mode is suppressing ventilation"
 
         if overheating:
             heater_reason = "Heater is off because the maximum safety temperature was reached"
@@ -191,6 +214,8 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             status, reason = "safety ventilation", f"Temperature reached the configured {max_temp:g} °C cutoff; heat is off and ventilation is on"
         elif not success:
             status, reason = "control error", "A device service call failed; check the selected entities and Home Assistant logs"
+        elif night_mode_active:
+            status, reason = "night mode", "Night mode is active; ventilation is off except when the maximum-temperature safety cutoff is reached"
         elif heater_on and fan_on and below_minimum:
             status, reason = "heating and ventilating", "Temperature is at or below the minimum heating threshold, so the heater stays on while the fan responds to its cooling or humidity request"
         elif heater_on and fan_on:

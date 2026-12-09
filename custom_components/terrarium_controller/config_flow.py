@@ -17,6 +17,8 @@ from .const import (
     CONF_MAX_HUMIDITY,
     CONF_MAX_TEMPERATURE,
     CONF_NAME,
+    CONF_NIGHT_END,
+    CONF_NIGHT_START,
     CONF_TEMPERATURE_HYSTERESIS,
     CONF_TEMPERATURE_SENSOR,
     CONF_TARGET_TEMPERATURE,
@@ -63,6 +65,8 @@ def _schema(defaults: dict) -> vol.Schema:
             required(CONF_HUMIDITY_HYSTERESIS): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=30, step=1, unit_of_measurement="%", mode=selector.NumberSelectorMode.BOX)
             ),
+            required(CONF_NIGHT_START, "22:00:00"): selector.TimeSelector(),
+            required(CONF_NIGHT_END, "06:00:00"): selector.TimeSelector(),
         }
     )
 
@@ -76,7 +80,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Collect sensor, switch, and target settings."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input[CONF_MAX_TEMPERATURE] <= user_input[CONF_TARGET_TEMPERATURE] + user_input[CONF_TEMPERATURE_HYSTERESIS]:
+            if user_input[CONF_NIGHT_START] == user_input[CONF_NIGHT_END]:
+                errors["base"] = "night_times_must_differ"
+            elif user_input[CONF_MAX_TEMPERATURE] <= user_input[CONF_TARGET_TEMPERATURE] + user_input[CONF_TEMPERATURE_HYSTERESIS]:
                 errors["base"] = "safety_limit_must_exceed_target"
             else:
                 return self.async_create_entry(title=user_input[CONF_NAME], data=user_input)
@@ -97,6 +103,12 @@ class TerrariumOptionsFlow(config_entries.OptionsFlow):
         defaults = {**self.config_entry.data, **self.config_entry.options}
         if user_input is not None:
             user_input[CONF_ENABLED] = defaults.get(CONF_ENABLED, True)
+            if user_input[CONF_NIGHT_START] == user_input[CONF_NIGHT_END]:
+                return self.async_show_form(
+                    step_id="init",
+                    data_schema=_schema(defaults),
+                    errors={"base": "night_times_must_differ"},
+                )
             if user_input[CONF_MAX_TEMPERATURE] <= user_input[CONF_TARGET_TEMPERATURE] + user_input[CONF_TEMPERATURE_HYSTERESIS]:
                 return self.async_show_form(
                     step_id="init",

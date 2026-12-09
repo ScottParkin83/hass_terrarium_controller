@@ -17,6 +17,8 @@ CONF_MAX_TEMPERATURE = "max_temperature"
 CONF_MAX_HUMIDITY = "max_humidity"
 CONF_HUMIDITY_HYSTERESIS = "humidity_hysteresis"
 CONF_ENABLED = "enabled"
+CONF_NIGHT_START = "night_start"
+CONF_NIGHT_END = "night_end"
 
 CONFIG_KEYS = (
     CONF_NAME,
