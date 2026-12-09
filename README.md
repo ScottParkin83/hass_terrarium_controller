@@ -98,7 +98,7 @@ These are examples only. Replace them with the entity IDs and values in your own
 
 ## Project layout
 
-`custom_components/terrarium_controller/` contains the integration, visual setup flow, regulation logic, controller switch, status and decision sensors, and translations. `hacs.json` provides HACS / Marketplace repository metadata. Replace the GitHub placeholders in `manifest.json` before publishing.
+`custom_components/terrarium_controller/` contains the terrarium controller. `custom_components/occupancy_heating/` contains the per-room occupancy-aware TRV controller; see its [README](./custom_components/occupancy_heating/README.md) for setup and cycle-limiting behavior. `hacs.json` provides HACS / Marketplace repository metadata. Replace the GitHub placeholders in `manifest.json` before publishing.
 
 ## License
 
