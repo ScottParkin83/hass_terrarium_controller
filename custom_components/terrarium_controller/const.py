@@ -19,6 +19,7 @@ CONF_HUMIDITY_HYSTERESIS = "humidity_hysteresis"
 CONF_ENABLED = "enabled"
 CONF_NIGHT_START = "night_start"
 CONF_NIGHT_END = "night_end"
+CONF_NIGHT_MODE_ENABLED = "night_mode_enabled"
 
 CONFIG_KEYS = (
     CONF_NAME,

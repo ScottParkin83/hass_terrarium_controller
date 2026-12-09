@@ -22,6 +22,7 @@ from .const import (
     CONF_MAX_HUMIDITY,
     CONF_MAX_TEMPERATURE,
     CONF_NIGHT_END,
+    CONF_NIGHT_MODE_ENABLED,
     CONF_NIGHT_START,
     CONF_TEMPERATURE_HYSTERESIS,
     CONF_TEMPERATURE_SENSOR,
@@ -47,6 +48,7 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         self.entry = entry
         self.settings = {**entry.data, **entry.options}
         self.enabled = self.settings.get(CONF_ENABLED, True)
+        self.night_mode_enabled = self.settings.get(CONF_NIGHT_MODE_ENABLED, True)
 
     async def _async_update_data(self) -> dict:
         """Apply one control cycle and publish its status."""
@@ -60,11 +62,12 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         night_start = time.fromisoformat(self.settings.get(CONF_NIGHT_START, "22:00:00"))
         night_end = time.fromisoformat(self.settings.get(CONF_NIGHT_END, "06:00:00"))
         local_time = dt_util.now().time().replace(tzinfo=None)
-        night_mode_active = (
+        night_schedule_active = (
             night_start <= local_time < night_end
             if night_start < night_end
             else local_time >= night_start or local_time < night_end
         )
+        night_mode_active = self.night_mode_enabled and night_schedule_active
         minimum_temperature = target - temp_band
         upper_temperature = target + temp_band
         humidity_fan_stop = max_humidity - humidity_band
@@ -89,6 +92,7 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             "humidity_fan_start_threshold": max_humidity,
             "humidity_fan_stop_threshold": humidity_fan_stop,
             "humidity_deadband": humidity_band,
+            "night_mode_enabled": self.night_mode_enabled,
             "night_mode_active": night_mode_active,
             "night_mode_start": night_start.isoformat(),
             "night_mode_end": night_end.isoformat(),
@@ -318,6 +322,14 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         self.enabled = enabled
         self.settings[CONF_ENABLED] = enabled
         options = {**self.entry.options, CONF_ENABLED: enabled}
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
+        await self.async_refresh()
+
+    async def async_set_night_mode_enabled(self, enabled: bool) -> None:
+        """Enable or disable the scheduled night mode and persist that choice."""
+        self.night_mode_enabled = enabled
+        self.settings[CONF_NIGHT_MODE_ENABLED] = enabled
+        options = {**self.entry.options, CONF_NIGHT_MODE_ENABLED: enabled}
         self.hass.config_entries.async_update_entry(self.entry, options=options)
         await self.async_refresh()
 

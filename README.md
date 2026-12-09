@@ -10,7 +10,7 @@ Home Assistant custom integration that automatically controls one heater switch 
 - Also runs ventilation to cool when temperature rises above the upper edge of the temperature deadband.
 - Supports a configurable local-time night schedule that suppresses ordinary humidity and cooling ventilation. The maximum-temperature safety cutoff can still run the fan.
 - Controls heating independently from humidity ventilation; heating can remain on while ventilation runs, except when the temperature safety cutoff or cooling threshold requires it off.
-- Adds an **Automatic control** switch to pause or resume regulation, a **Control status** sensor, and **Heating decision** and **Ventilation decision** sensors. Each decision sensor reports the requested on/off state and includes its reason and reported device state as attributes.
+- Adds **Automatic control** and **Night mode** switches, a **Control status** sensor, and **Heating decision** and **Ventilation decision** sensors. Use the Night mode switch to enable or disable the configured schedule. Each decision sensor reports the requested on/off state and includes its reason and reported device state as attributes.
 - Re-reads sensors and applies control about every 15 seconds.
 
 The fan can reduce excess humidity only when the surrounding air and enclosure conditions allow it; if incoming air is wetter, ventilation may not lower humidity. This version uses the in-enclosure sensor only and does not check outside humidity. It cannot raise humidity. A mister is intentionally not part of this version; that control can be added later as a separately configured actuator with its own safeguards. Lights are also left for a future extension.
@@ -33,7 +33,7 @@ The fan can reduce excess humidity only when the surrounding air and enclosure c
 1. Copy the `custom_components/terrarium_controller` folder into the `custom_components` folder under your Home Assistant configuration directory. Create `custom_components` if it does not exist.
 2. Restart Home Assistant.
 3. Open **Settings → Devices & services → Add integration**, search for **Terrarium Controller**, and complete the form.
-4. Review the created **Automatic control** switch and status/decision sensors. The controller starts when setup completes.
+4. Review the created **Automatic control** and **Night mode** switches plus the status/decision sensors. Night mode is enabled by default and can be toggled independently of automatic control.
 
 ### HACS / Home Assistant Marketplace
 

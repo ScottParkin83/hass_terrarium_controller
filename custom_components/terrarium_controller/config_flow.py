@@ -18,6 +18,7 @@ from .const import (
     CONF_MAX_TEMPERATURE,
     CONF_NAME,
     CONF_NIGHT_END,
+    CONF_NIGHT_MODE_ENABLED,
     CONF_NIGHT_START,
     CONF_TEMPERATURE_HYSTERESIS,
     CONF_TEMPERATURE_SENSOR,
@@ -103,6 +104,7 @@ class TerrariumOptionsFlow(config_entries.OptionsFlow):
         defaults = {**self.config_entry.data, **self.config_entry.options}
         if user_input is not None:
             user_input[CONF_ENABLED] = defaults.get(CONF_ENABLED, True)
+            user_input[CONF_NIGHT_MODE_ENABLED] = defaults.get(CONF_NIGHT_MODE_ENABLED, True)
             if user_input[CONF_NIGHT_START] == user_input[CONF_NIGHT_END]:
                 return self.async_show_form(
                     step_id="init",
