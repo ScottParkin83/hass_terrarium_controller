@@ -223,33 +223,57 @@ function chartOptions({
 }) {
   return {
     chart: {
-      type: "line",
-      height: 260,
+      type: "area",
+      height: 310,
       animations: { enabled: false },
-      toolbar: { show: true },
-      zoom: { enabled: true },
+      toolbar: { show: false },
+      zoom: { enabled: false },
       foreColor: "var(--primary-text-color)",
       background: "transparent",
     },
     series,
     colors,
     stroke: {
-      curve: "stepline",
-      width: series.map(() => 2),
+      curve: series.map((_item, index) =>
+        index === series.length - 1 ? "stepline" : "smooth"
+      ),
+      width: series.map((_item, index) =>
+        index === series.length - 1 ? 2 : 2.5
+      ),
       dashArray: series.map((_item, index) =>
         index === series.length - 1 ? 6 : 0
       ),
       connectNullData: false,
     },
-    markers: { size: 0 },
-    legend: { position: "bottom" },
+    fill: {
+      type: "solid",
+      opacity: series.map((_item, index) =>
+        index === series.length - 1 ? 0 : 0.15
+      ),
+    },
+    markers: { size: 0, hover: { size: 4 } },
+    legend: {
+      position: "bottom",
+      fontSize: "10px",
+      itemMargin: { horizontal: 8, vertical: 4 },
+      markers: { width: 7, height: 7, radius: 7 },
+    },
     dataLabels: { enabled: false },
-    grid: { borderColor: "var(--divider-color)" },
+    grid: {
+      borderColor: "var(--divider-color)",
+      strokeDashArray: 3,
+      padding: { left: 8, right: 12 },
+    },
     xaxis: {
       type: "datetime",
       min: start,
       max: end,
-      labels: { datetimeUTC: false },
+      labels: {
+        datetimeUTC: false,
+        datetimeFormatter: { hour: "HH:mm", day: "HH:mm" },
+      },
+      axisBorder: { show: false },
+      axisTicks: { show: false },
     },
     yaxis: {
       title: { text: unit },
@@ -393,18 +417,50 @@ class TerrariumConditionHistoryCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
       <style>
-        :host { display: block; }
-        ha-card { overflow: hidden; }
-        .heading { padding: 16px 16px 0; font-size: 1.2em; font-weight: 500; }
-        .chart { padding: 0 8px; }
+        :host {
+          display: block;
+          color: var(--primary-text-color);
+          font-family: var(--primary-font-family, Roboto, "Noto Sans", sans-serif);
+        }
+        ha-card { overflow: hidden; border-radius: 18px; }
+        .heading { padding: 18px 20px 4px; font-size: 1.2em; font-weight: 500; }
+        .charts {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+          gap: 16px;
+          padding: 12px 16px 16px;
+        }
+        .chart-panel {
+          min-width: 0;
+          overflow: hidden;
+          border-radius: 18px;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+        }
+        .chart-title {
+          margin: 0;
+          padding: 16px 18px 0;
+          font-size: 0.9em;
+          font-weight: 600;
+          letter-spacing: 0.045em;
+          text-transform: uppercase;
+        }
+        .chart { padding: 0 4px 4px; }
         .error { padding: 12px 16px; color: var(--error-color); white-space: pre-wrap; }
         .hidden { display: none; }
       </style>
       <ha-card>
         <div class="heading"></div>
         <div class="error hidden" role="alert"></div>
-        <div class="chart temperature"></div>
-        <div class="chart humidity"></div>
+        <div class="charts">
+          <section class="chart-panel">
+            <h2 class="chart-title">Temperature</h2>
+            <div class="chart temperature"></div>
+          </section>
+          <section class="chart-panel">
+            <h2 class="chart-title">Humidity</h2>
+            <div class="chart humidity"></div>
+          </section>
+        </div>
       </ha-card>`;
     this.shadowRoot.querySelector(".heading").textContent =
       this.config.title || "Terrarium climate history";

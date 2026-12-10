@@ -87,7 +87,7 @@ The deadbands prevent rapid relay cycling. In the temperature deadband, the heat
 
 ## State-colored climate history card
 
-The custom Lovelace card graphs actual and target temperature and humidity. Temperature colors distinguish heater and fan on/off combinations. Humidity colors distinguish fan on/off and, when configured, mister on/off combinations. ApexCharts 4.7.0 is bundled with the integration under its MIT license.
+The custom Lovelace card presents actual and target temperature and humidity in responsive, softly filled chart panels. Temperature colors distinguish heater and fan on/off combinations. Humidity colors distinguish fan on/off and, when configured, mister on/off combinations. ApexCharts 4.7.0 is bundled with the integration under its MIT license.
 
 The component serves both frontend files and automatically registers the card resource when Lovelace uses storage mode. For YAML-managed Lovelace resources, add it yourself:
 
