@@ -37,7 +37,7 @@ class TerrariumEnableSwitch(CoordinatorEntity[TerrariumCoordinator], SwitchEntit
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": coordinator.settings[CONF_NAME],
             "manufacturer": "Terrarium Controller",
-            "model": "Heating and ventilation control",
+            "model": "Temperature and humidity control",
         }
 
     @property
@@ -64,7 +64,7 @@ class TerrariumNightModeSwitch(CoordinatorEntity[TerrariumCoordinator], SwitchEn
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": coordinator.settings[CONF_NAME],
             "manufacturer": "Terrarium Controller",
-            "model": "Heating and ventilation control",
+            "model": "Temperature and humidity control",
         }
 
     @property

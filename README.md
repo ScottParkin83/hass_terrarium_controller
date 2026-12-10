@@ -1,28 +1,30 @@
 # Terrarium Controller
 
-Home Assistant custom integration that automatically controls one heater switch and one ventilation fan from temperature and humidity sensors. Setup and tuning use Home Assistant's graphical integration flow.
+Home Assistant custom integration that automatically controls a heater, ventilation fan, and optional mister from temperature and humidity sensors. Setup and tuning use Home Assistant's graphical integration flow.
 
 ## What it does
 
 - Maintains a configured temperature target using an on/off deadband.
 - Turns the heater off at a separately configured maximum safe temperature and runs ventilation as a safety response.
 - Runs the fan when humidity exceeds its configured maximum, then stops at the lower edge of its humidity deadband.
+- Optionally runs a mister at or below a minimum humidity, then stops when the target humidity is reached; the configured maximum humidity is a safety cutoff.
 - Also runs ventilation to cool when temperature rises above the upper edge of the temperature deadband.
 - Supports a configurable local-time night schedule that suppresses ordinary humidity and cooling ventilation. The maximum-temperature safety cutoff can still run the fan.
 - Controls heating independently from humidity ventilation; heating can remain on while ventilation runs, except when the temperature safety cutoff or cooling threshold requires it off.
-- Adds **Automatic control** and **Night mode** switches, a **Control status** sensor, and **Heating decision** and **Ventilation decision** sensors. Use the Night mode switch to enable or disable the configured schedule. Each decision sensor reports the requested on/off state and includes its reason and reported device state as attributes.
+- Adds **Automatic control** and **Night mode** switches; editable number entities for temperature, humidity, and their deadbands; a **Control status** sensor; and **Heating decision**, **Ventilation decision**, and **Mister decision** sensors. Use the Night mode switch to enable or disable the configured schedule. Each decision sensor reports the requested on/off state and includes its reason and reported device state as attributes.
 - Re-reads sensors and applies control about every 15 seconds.
 
-The fan can reduce excess humidity only when the surrounding air and enclosure conditions allow it; if incoming air is wetter, ventilation may not lower humidity. This version uses the in-enclosure sensor only and does not check outside humidity. It cannot raise humidity. A mister is intentionally not part of this version; that control can be added later as a separately configured actuator with its own safeguards. Lights are also left for a future extension.
+The fan can reduce excess humidity only when the surrounding air and enclosure conditions allow it; if incoming air is wetter, ventilation may not lower humidity. This version uses the in-enclosure sensor only and does not check outside humidity. A configured mister can raise humidity. Lights are left for a future extension.
 
 ## Safety behavior
 
 - Control starts automatically after setup. Add this integration only after verifying the selected entities and limits. Use the **Automatic control** switch to pause it at any time.
 - The heater is switched off if the temperature sensor is unknown, unavailable, nonnumeric, or reports an unsupported unit.
 - The heater is switched off at the configured maximum temperature; the fan is then commanded on.
+- The mister is commanded off if either sensor is invalid, humidity reaches its configured maximum, or the maximum-temperature safety cutoff is reached.
 - Heating and ventilation are controlled independently and may run at the same time.
 - Night mode stops ordinary ventilation requests, but the fan still runs if the maximum-temperature safety cutoff is reached.
-- Heater/fan service failures are reported in the integration status and Home Assistant logs.
+- Heater, fan, and mister service failures are reported in the integration status and Home Assistant logs.
 - Use an independent thermostat or thermal cutoff for the heater. Software and network devices should not be the only protection against overheating or fire.
 - Choose limits for the species, enclosure, sensor placement, and equipment. Temperature and humidity thresholds have no preset values in the first setup form: enter values that are appropriate for your setup before enabling the integration.
 
@@ -58,25 +60,28 @@ Select:
 - a relative humidity sensor with a humidity device class;
 - a switch entity connected to the heater;
 - a fan entity or switch connected to ventilation;
+- optionally, a fan or switch entity connected to a mister;
 - a temperature target in °C, a temperature deadband, and a maximum safe temperature;
-- a maximum humidity and humidity deadband.
+- a minimum humidity to start the mister, a target humidity to stop it, a maximum humidity safety cutoff, and a separate humidity deadband for ventilation.
 - night mode start and end times (default 22:00–06:00 local time; overnight schedules are supported).
 
 The maximum safe temperature must be above the target plus its deadband. Confirm that the selected output entities really control the intended hardware before setup. No entity IDs are built into the integration.
 
 ## Control logic
 
-| Condition | Heater | Fan |
-| --- | --- | --- |
-| Temperature at or below target minus deadband | On, unless safety cutoff is reached | Off |
-| Temperature at or above target plus deadband | Off | On to cool |
-| Temperature inside the deadband | Keep current heater state | Humidity logic applies |
-| Humidity at or above its configured maximum | Temperature control applies independently | On, unless night mode is active |
-| Humidity falls to maximum minus humidity deadband | Temperature logic resumes | Off unless cooling is needed |
-| Temperature sensor unavailable or invalid | Off | Off |
-| Temperature reaches maximum safe temperature | Off | On |
-| Night schedule is active | Temperature control applies | Off, except at the maximum safety temperature |
-| Automatic control paused | Off | Off |
+| Condition | Heater | Fan | Mister |
+| --- | --- | --- | --- |
+| Temperature at or below target minus deadband | On, unless safety cutoff is reached | Off | Humidity logic applies |
+| Temperature at or above target plus deadband | Off | On to cool | Humidity logic applies |
+| Temperature inside the deadband | Keep current heater state | Humidity logic applies | Humidity logic applies |
+| Humidity at or above its configured maximum | Temperature control applies independently | On, unless night mode is active | Off |
+| Humidity falls to maximum minus humidity deadband | Temperature logic resumes | Off unless cooling is needed | Humidity logic applies |
+| Temperature sensor unavailable or invalid | Off | Off | Off |
+| Temperature reaches maximum safe temperature | Off | On | Off |
+| Humidity at or below the minimum mister threshold | Temperature control applies | Humidity logic applies | On until target humidity |
+| Humidity reaches target or maximum | Temperature control applies | Humidity logic applies | Off |
+| Night schedule is active | Temperature control applies | Off, except at the maximum safety temperature | Humidity logic applies unless safety cutoff is reached |
+| Automatic control paused | Off | Off | Off |
 
 The deadbands prevent rapid relay cycling. In the temperature deadband, the heater maintains its existing state; the fan uses the same on/off hysteresis around the humidity limit. Night mode uses Home Assistant local time and supports schedules that cross midnight.
 
@@ -90,9 +95,12 @@ These are examples only. Replace them with the entity IDs and values in your own
 | Humidity sensor | `sensor.example_terrarium_humidity` |
 | Heater switch | `switch.example_terrarium_heater` |
 | Ventilation fan | `fan.example_terrarium_ventilation` |
+| Optional mister | `switch.example_terrarium_mister` |
 | Target temperature | `24 °C` |
 | Temperature deadband | `1 °C` |
 | Maximum safe temperature | `32 °C` |
+| Minimum humidity | `40 %RH` |
+| Target humidity | `50 %RH` |
 | Maximum humidity | `75 %RH` |
 | Humidity deadband | `5 %RH` |
 

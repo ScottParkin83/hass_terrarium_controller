@@ -10,9 +10,12 @@
           "humidity_sensor": "Humidity sensor",
           "heater": "Heater switch",
           "fan": "Ventilation fan",
+          "mister": "Optional mister device",
           "target_temperature": "Target temperature (°C)",
           "temperature_hysteresis": "Temperature deadband (°C)",
           "max_temperature": "Maximum safe temperature (°C)",
+          "min_humidity": "Minimum humidity for mister (%RH)",
+          "target_humidity": "Target humidity for mister (%RH)",
           "max_humidity": "Maximum humidity (%RH)",
           "humidity_hysteresis": "Humidity deadband (%RH)",
           "night_start": "Night mode start time",
@@ -22,7 +25,9 @@
     },
     "error": {
         "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband.",
-        "night_times_must_differ": "Night mode start and end times must be different."
+        "night_times_must_differ": "Night mode start and end times must be different.",
+        "humidity_limits_must_be_ordered": "Humidity limits must satisfy minimum < target < maximum.",
+        "mister_must_be_distinct": "The mister must be a different entity from the heater and fan."
     }
   },
   "options": {
@@ -36,9 +41,12 @@
           "humidity_sensor": "Humidity sensor",
           "heater": "Heater switch",
           "fan": "Ventilation fan",
+          "mister": "Optional mister device",
           "target_temperature": "Target temperature (°C)",
           "temperature_hysteresis": "Temperature deadband (°C)",
           "max_temperature": "Maximum safe temperature (°C)",
+          "min_humidity": "Minimum humidity for mister (%RH)",
+          "target_humidity": "Target humidity for mister (%RH)",
           "max_humidity": "Maximum humidity (%RH)",
           "humidity_hysteresis": "Humidity deadband (%RH)",
           "night_start": "Night mode start time",
@@ -48,7 +56,9 @@
     },
     "error": {
         "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband.",
-        "night_times_must_differ": "Night mode start and end times must be different."
+        "night_times_must_differ": "Night mode start and end times must be different.",
+        "humidity_limits_must_be_ordered": "Humidity limits must satisfy minimum < target < maximum.",
+        "mister_must_be_distinct": "The mister must be a different entity from the heater and fan."
     }
   }
 }

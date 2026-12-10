@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from .const import CONF_ENABLED, CONF_NIGHT_MODE_ENABLED, DOMAIN
 from .coordinator import TerrariumCoordinator
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -25,9 +25,7 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
     coordinator: TerrariumCoordinator = hass.data[DOMAIN][entry.entry_id]
     new_settings = {**entry.data, **entry.options}
     changed = new_settings != coordinator.settings
-    coordinator.settings = new_settings
-    coordinator.enabled = new_settings.get(CONF_ENABLED, True)
-    coordinator.night_mode_enabled = new_settings.get(CONF_NIGHT_MODE_ENABLED, True)
+    coordinator.set_settings(new_settings)
     if changed:
         await coordinator.async_refresh()
 

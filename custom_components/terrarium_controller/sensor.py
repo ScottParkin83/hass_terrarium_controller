@@ -36,6 +36,15 @@ async def async_setup_entry(
                 "fan_state_reported",
                 "fan_entity",
             ),
+            TerrariumDecisionSensor(
+                coordinator,
+                entry,
+                "Mister decision",
+                "mister_requested",
+                "mister_reason",
+                "mister_state_reported",
+                "mister_entity",
+            ),
         ]
     )
 
@@ -54,7 +63,7 @@ class TerrariumStatusSensor(CoordinatorEntity[TerrariumCoordinator], SensorEntit
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": coordinator.settings[CONF_NAME],
             "manufacturer": "Terrarium Controller",
-            "model": "Heating and ventilation control",
+            "model": "Temperature and humidity control",
         }
 
     @property
@@ -92,7 +101,7 @@ class TerrariumDecisionSensor(CoordinatorEntity[TerrariumCoordinator], SensorEnt
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": coordinator.settings[CONF_NAME],
             "manufacturer": "Terrarium Controller",
-            "model": "Heating and ventilation control",
+            "model": "Temperature and humidity control",
         }
 
     @property
