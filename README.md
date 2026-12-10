@@ -85,43 +85,36 @@ The maximum safe temperature must be above the target plus its deadband. Confirm
 
 The deadbands prevent rapid relay cycling. In the temperature deadband, the heater maintains its existing state; the fan uses the same on/off hysteresis around the humidity limit. Night mode uses Home Assistant local time and supports schedules that cross midnight.
 
-## Temperature history card
+## State-colored climate history card
 
-Use this built-in Lovelace card stack to graph actual and target temperature, actual and target humidity, and heater/fan on-off history over the last 24 hours:
+The custom Lovelace card graphs actual and target temperature and humidity. Temperature colors distinguish heater and fan on/off combinations. Humidity colors distinguish fan on/off and, when configured, mister on/off combinations. ApexCharts 4.7.0 is bundled with the integration under its MIT license.
+
+The component serves both frontend files and automatically registers the card resource when Lovelace uses storage mode. For YAML-managed Lovelace resources, add it yourself:
 
 ```yaml
-type: vertical-stack
-cards:
-  - type: history-graph
-    title: Terrarium temperature
-    hours_to_show: 24
-    refresh_interval: 60
-    entities:
-      - entity: sensor.example_terrarium_temperature
-        name: Actual
-      - entity: number.terrarium_target_temperature
-        name: Target
-  - type: history-graph
-    title: Terrarium humidity
-    hours_to_show: 24
-    refresh_interval: 60
-    entities:
-      - entity: sensor.example_terrarium_humidity
-        name: Actual
-      - entity: number.terrarium_target_humidity
-        name: Target
-  - type: history-graph
-    title: Heater and fan
-    hours_to_show: 24
-    refresh_interval: 60
-    entities:
-      - entity: switch.example_terrarium_heater
-        name: Heater
-      - entity: fan.example_terrarium_ventilation
-        name: Fan
+lovelace:
+  resources:
+    - url: /terrarium_controller_static/terrarium-condition-history-card.js
+      type: module
 ```
 
-Replace the example entity IDs with the IDs shown in **Settings → Devices & services → Entities**. The target number entities are named **Target temperature** and **Target humidity** on the Terrarium Controller device. The History Graph uses Home Assistant's recorded entity history; no additional card or frontend resource is required.
+Add this card to a dashboard and replace the example entity IDs with the IDs shown in **Settings → Devices & services → Entities**:
+
+```yaml
+type: custom:terrarium-condition-history-card
+title: Terrarium climate
+hours_to_show: 24
+refresh_interval: 60
+temperature_entity: sensor.example_terrarium_temperature
+temperature_target_entity: number.terrarium_target_temperature
+humidity_entity: sensor.example_terrarium_humidity
+humidity_target_entity: number.terrarium_target_humidity
+heater_entity: switch.example_terrarium_heater
+fan_entity: fan.example_terrarium_ventilation
+mister_entity: switch.example_terrarium_mister # optional; omit when no mister is configured
+```
+
+The target number entities are named **Target temperature** and **Target humidity** on the Terrarium Controller device. Home Assistant must record the sensor, setpoint, heater, and fan histories (and the mister history if configured) for the chart to draw them. The chart refreshes every 60 seconds by default; `hours_to_show` accepts values from 1 to 168.
 
 ## Example settings
 
