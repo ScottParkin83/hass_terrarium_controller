@@ -579,7 +579,7 @@ class TerrariumConditionHistoryCard extends HTMLElement {
           series: temperatureSeries,
           colors: [
             ...temperature.map((item) => item.color),
-            "#424242",
+            "#43a047",
           ],
           unit: temperatureUnit,
           start,
@@ -599,7 +599,7 @@ class TerrariumConditionHistoryCard extends HTMLElement {
           series: humiditySeries,
           colors: [
             ...humidity.map((item) => item.color),
-            "#424242",
+            "#43a047",
           ],
           unit: humidityUnit,
           start,
