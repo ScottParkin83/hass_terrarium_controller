@@ -85,6 +85,44 @@ The maximum safe temperature must be above the target plus its deadband. Confirm
 
 The deadbands prevent rapid relay cycling. In the temperature deadband, the heater maintains its existing state; the fan uses the same on/off hysteresis around the humidity limit. Night mode uses Home Assistant local time and supports schedules that cross midnight.
 
+## Temperature history card
+
+Use this built-in Lovelace card stack to graph actual and target temperature, actual and target humidity, and heater/fan on-off history over the last 24 hours:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: history-graph
+    title: Terrarium temperature
+    hours_to_show: 24
+    refresh_interval: 60
+    entities:
+      - entity: sensor.example_terrarium_temperature
+        name: Actual
+      - entity: number.terrarium_target_temperature
+        name: Target
+  - type: history-graph
+    title: Terrarium humidity
+    hours_to_show: 24
+    refresh_interval: 60
+    entities:
+      - entity: sensor.example_terrarium_humidity
+        name: Actual
+      - entity: number.terrarium_target_humidity
+        name: Target
+  - type: history-graph
+    title: Heater and fan
+    hours_to_show: 24
+    refresh_interval: 60
+    entities:
+      - entity: switch.example_terrarium_heater
+        name: Heater
+      - entity: fan.example_terrarium_ventilation
+        name: Fan
+```
+
+Replace the example entity IDs with the IDs shown in **Settings → Devices & services → Entities**. The target number entities are named **Target temperature** and **Target humidity** on the Terrarium Controller device. The History Graph uses Home Assistant's recorded entity history; no additional card or frontend resource is required.
+
 ## Example settings
 
 These are examples only. Replace them with the entity IDs and values in your own system; they are not suitable care recommendations.
