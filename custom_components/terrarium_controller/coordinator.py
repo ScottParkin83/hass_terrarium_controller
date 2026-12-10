@@ -23,6 +23,7 @@ from .const import (
     CONF_MAX_HUMIDITY,
     CONF_MAX_TEMPERATURE,
     CONF_MIN_HUMIDITY,
+    CONF_NAME,
     CONF_NIGHT_END,
     CONF_NIGHT_MODE_ENABLED,
     CONF_NIGHT_START,
@@ -50,6 +51,7 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             config_entry=entry,
         )
         self.entry = entry
+        self.number_entity_ids: dict[str, str | None] = {}
         self.set_settings({**entry.data, **entry.options})
 
     def set_settings(self, settings: dict) -> None:
@@ -99,8 +101,16 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             "humidity_unit": "%RH",
             "temperature_sensor_valid": temperature is not None,
             "humidity_sensor_valid": humidity is not None,
+            "controller_domain": DOMAIN,
+            "controller_name": self.settings[CONF_NAME],
             "temperature_sensor_entity": self.settings[CONF_TEMPERATURE_SENSOR],
             "humidity_sensor_entity": self.settings[CONF_HUMIDITY_SENSOR],
+            "temperature_target_entity": self.number_entity_ids.get(
+                "temperature_target_entity"
+            ),
+            "humidity_target_entity": self.number_entity_ids.get(
+                "humidity_target_entity"
+            ),
             "heater_entity": self.settings[CONF_HEATER],
             "fan_entity": self.settings[CONF_FAN],
             "mister_entity": self.settings[CONF_MISTER] or None,

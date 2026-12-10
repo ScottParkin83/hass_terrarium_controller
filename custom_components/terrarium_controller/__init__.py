@@ -3,9 +3,16 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.start import async_at_started
 
-from .const import CONF_ENABLED, CONF_NIGHT_MODE_ENABLED, DOMAIN
+from .const import (
+    CONF_ENABLED,
+    CONF_NIGHT_MODE_ENABLED,
+    CONF_TARGET_HUMIDITY,
+    CONF_TARGET_TEMPERATURE,
+    DOMAIN,
+)
 from .coordinator import TerrariumCoordinator
 from .lovelace import async_register_lovelace_resource
 
@@ -18,6 +25,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entity_registry = er.async_get(hass)
+    coordinator.number_entity_ids = {
+        "temperature_target_entity": entity_registry.async_get_entity_id(
+            "number", DOMAIN, f"{entry.entry_id}_{CONF_TARGET_TEMPERATURE}"
+        ),
+        "humidity_target_entity": entity_registry.async_get_entity_id(
+            "number", DOMAIN, f"{entry.entry_id}_{CONF_TARGET_HUMIDITY}"
+        ),
+    }
+    await coordinator.async_refresh()
     if not await async_register_lovelace_resource(hass):
         async def _retry_lovelace_registration(_hass: HomeAssistant) -> None:
             await async_register_lovelace_resource(_hass)

@@ -1,5 +1,6 @@
 const APEXCHARTS_URL = "/terrarium_controller_static/apexcharts.min.js";
 const CARD_TYPE = "terrarium-condition-history-card";
+const CONTROLLER_DOMAIN = "terrarium_controller";
 
 let apexChartsPromise;
 
@@ -263,19 +264,68 @@ function chartOptions({
   };
 }
 
+function terrariumControllerEntities(hass) {
+  if (!hass?.states) {
+    return [];
+  }
+  const requiredAttributes = [
+    "temperature_sensor_entity",
+    "temperature_target_entity",
+    "humidity_sensor_entity",
+    "humidity_target_entity",
+    "heater_entity",
+    "fan_entity",
+  ];
+  return Object.entries(hass.states)
+    .filter(([entityId, state]) => {
+      const attributes = state.attributes || {};
+      return (
+        entityId.startsWith("sensor.") &&
+        attributes.controller_domain === CONTROLLER_DOMAIN &&
+        requiredAttributes.every(
+          (attribute) => typeof attributes[attribute] === "string"
+        )
+      );
+    })
+    .map(([entityId, state]) => ({
+      entityId,
+      name:
+        state.attributes.controller_name ||
+        state.attributes.friendly_name ||
+        entityId,
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 class TerrariumConditionHistoryCard extends HTMLElement {
+  static getStubConfig(hass) {
+    return {
+      entity:
+        terrariumControllerEntities(hass)[0]?.entityId ||
+        "sensor.terrarium_control_status",
+      hours_to_show: 24,
+    };
+  }
+
+  static getConfigElement() {
+    return document.createElement("terrarium-condition-history-card-editor");
+  }
+
   setConfig(config) {
-    const required = [
-      "temperature_entity",
-      "temperature_target_entity",
-      "humidity_entity",
-      "humidity_target_entity",
-      "heater_entity",
-      "fan_entity",
-    ];
-    for (const key of required) {
-      if (typeof config[key] !== "string" || !config[key]) {
-        throw new Error(`Missing required card setting: ${key}`);
+    const controllerEntity = config.entity?.trim() || "";
+    if (!controllerEntity) {
+      const required = [
+        "temperature_entity",
+        "temperature_target_entity",
+        "humidity_entity",
+        "humidity_target_entity",
+        "heater_entity",
+        "fan_entity",
+      ];
+      for (const key of required) {
+        if (typeof config[key] !== "string" || !config[key]) {
+          throw new Error(`Missing required card setting: ${key}`);
+        }
       }
     }
     if (config.mister_entity !== undefined && typeof config.mister_entity !== "string") {
@@ -297,11 +347,12 @@ class TerrariumConditionHistoryCard extends HTMLElement {
     }
 
     this.config = {
-      title: "Terrarium climate history",
+      title: "",
       hours_to_show: hours,
       refresh_interval: refreshInterval,
       ...config,
     };
+    this.config.entity = controllerEntity;
     this.config.hours_to_show = hours;
     this.config.refresh_interval = refreshInterval;
     this.config.mister_entity = misterEntity;
@@ -355,7 +406,8 @@ class TerrariumConditionHistoryCard extends HTMLElement {
         <div class="chart temperature"></div>
         <div class="chart humidity"></div>
       </ha-card>`;
-    this.shadowRoot.querySelector(".heading").textContent = this.config.title;
+    this.shadowRoot.querySelector(".heading").textContent =
+      this.config.title || "Terrarium climate history";
     this._errorElement = this.shadowRoot.querySelector(".error");
     this._temperatureElement = this.shadowRoot.querySelector(".temperature");
     this._humidityElement = this.shadowRoot.querySelector(".humidity");
@@ -379,19 +431,23 @@ class TerrariumConditionHistoryCard extends HTMLElement {
     this._loading = true;
     this._showError("");
     try {
+      const settings = this._resolvedSettings();
+      this.shadowRoot.querySelector(".heading").textContent =
+        this.config.title ||
+        `${settings.controller_name || "Terrarium"} climate history`;
       const ApexCharts = await loadApexCharts();
       const end = Date.now();
       const start = end - this.config.hours_to_show * 60 * 60 * 1000;
       const entityIds = [
-        this.config.temperature_entity,
-        this.config.temperature_target_entity,
-        this.config.humidity_entity,
-        this.config.humidity_target_entity,
-        this.config.heater_entity,
-        this.config.fan_entity,
+        settings.temperature_entity,
+        settings.temperature_target_entity,
+        settings.humidity_entity,
+        settings.humidity_target_entity,
+        settings.heater_entity,
+        settings.fan_entity,
       ];
-      if (this.config.mister_entity) {
-        entityIds.push(this.config.mister_entity);
+      if (settings.mister_entity) {
+        entityIds.push(settings.mister_entity);
       }
       const history = await this._hass.callWS({
         type: "history/history_during_period",
@@ -403,25 +459,25 @@ class TerrariumConditionHistoryCard extends HTMLElement {
         significant_changes_only: false,
       });
 
-      const temperatureUnit = unitOf(this._hass, this.config.temperature_entity, "°C");
+      const temperatureUnit = unitOf(this._hass, settings.temperature_entity, "°C");
       const temperatureTargetUnit = unitOf(
         this._hass,
-        this.config.temperature_target_entity,
+        settings.temperature_target_entity,
         "°C"
       );
       const temperature = buildActualSeries(
         history,
-        this.config.temperature_entity,
+        settings.temperature_entity,
         [
-          { entity: this.config.heater_entity, name: "heater" },
-          { entity: this.config.fan_entity, name: "fan" },
+          { entity: settings.heater_entity, name: "heater" },
+          { entity: settings.fan_entity, name: "fan" },
         ],
         end,
         ["#8e24aa", "#e53935", "#ef6c00", "#1976d2"]
       );
       const temperatureTarget = buildSetpointSeries(
         history,
-        this.config.temperature_target_entity,
+        settings.temperature_target_entity,
         start,
         end
       ).map(([time, value]) => [
@@ -430,30 +486,30 @@ class TerrariumConditionHistoryCard extends HTMLElement {
       ]);
 
       const humidityActuators = [
-        { entity: this.config.fan_entity, name: "fan" },
+        { entity: settings.fan_entity, name: "fan" },
       ];
       let humidityColors = ["#ef6c00", "#00897b"];
-      if (this.config.mister_entity) {
+      if (settings.mister_entity) {
         humidityActuators.push({
-          entity: this.config.mister_entity,
+          entity: settings.mister_entity,
           name: "mister",
         });
         humidityColors = ["#8e24aa", "#ef6c00", "#1976d2", "#00897b"];
       }
       const humidity = buildActualSeries(
         history,
-        this.config.humidity_entity,
+        settings.humidity_entity,
         humidityActuators,
         end,
         humidityColors
       );
       const humidityTarget = buildSetpointSeries(
         history,
-        this.config.humidity_target_entity,
+        settings.humidity_target_entity,
         start,
         end
       );
-      const humidityUnit = unitOf(this._hass, this.config.humidity_entity, "%");
+      const humidityUnit = unitOf(this._hass, settings.humidity_entity, "%");
 
       const temperatureSeries = [
         ...temperature,
@@ -522,10 +578,161 @@ class TerrariumConditionHistoryCard extends HTMLElement {
     this._errorElement.textContent = message;
     this._errorElement.classList.toggle("hidden", !message);
   }
+
+  _resolvedSettings() {
+    if (!this.config.entity) {
+      return this.config;
+    }
+    const controller = this._hass.states[this.config.entity];
+    if (!controller) {
+      throw new Error(`Terrarium controller entity ${this.config.entity} was not found`);
+    }
+    const attributes = controller.attributes || {};
+    const settings = {
+      controller_name: attributes.controller_name,
+      temperature_entity: attributes.temperature_sensor_entity,
+      temperature_target_entity: attributes.temperature_target_entity,
+      humidity_entity: attributes.humidity_sensor_entity,
+      humidity_target_entity: attributes.humidity_target_entity,
+      heater_entity: attributes.heater_entity,
+      fan_entity: attributes.fan_entity,
+      mister_entity: attributes.mister_entity || "",
+    };
+    const missing = [
+      "temperature_entity",
+      "temperature_target_entity",
+      "humidity_entity",
+      "humidity_target_entity",
+      "heater_entity",
+      "fan_entity",
+    ].filter((key) => typeof settings[key] !== "string" || !settings[key]);
+    if (missing.length) {
+      throw new Error(
+        `Controller ${this.config.entity} is missing chart entities: ${missing.join(", ")}`
+      );
+    }
+    return settings;
+  }
+}
+
+class TerrariumConditionHistoryCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = { ...config };
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  _render() {
+    if (!this._config) {
+      return;
+    }
+    const controllers = terrariumControllerEntities(this._hass);
+    const signature = JSON.stringify([controllers, this._config]);
+    if (signature === this._signature) {
+      return;
+    }
+    this._signature = signature;
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+    }
+    this.shadowRoot.innerHTML = `
+      <style>
+        .form { display: flex; flex-direction: column; gap: 12px; }
+        label { display: flex; flex-direction: column; gap: 4px; }
+        select, input {
+          box-sizing: border-box;
+          width: 100%;
+          padding: 8px;
+          color: var(--primary-text-color);
+          background: var(--card-background-color);
+          border: 1px solid var(--divider-color);
+          border-radius: 6px;
+          font: inherit;
+        }
+        .hint { color: var(--secondary-text-color); font-size: 0.9em; }
+      </style>
+      <div class="form">
+        <label>
+          <span>Terrarium controller</span>
+          <select class="entity"></select>
+        </label>
+        <label>
+          <span>Hours of history (1-168)</span>
+          <input class="hours" type="number" min="1" max="168" step="1">
+        </label>
+        <label>
+          <span>Card title (optional)</span>
+          <input class="title" type="text">
+        </label>
+        <div class="hint"></div>
+      </div>`;
+
+    const entitySelect = this.shadowRoot.querySelector(".entity");
+    const currentEntity = this._config.entity || "";
+    if (!controllers.length) {
+      const option = document.createElement("option");
+      option.value = currentEntity;
+      option.textContent = "No Terrarium Controller entities found";
+      entitySelect.appendChild(option);
+    } else {
+      for (const controller of controllers) {
+        const option = document.createElement("option");
+        option.value = controller.entityId;
+        option.textContent = `${controller.name} (${controller.entityId})`;
+        entitySelect.appendChild(option);
+      }
+    }
+    entitySelect.value = currentEntity;
+    entitySelect.addEventListener("change", () =>
+      this._changed({ entity: entitySelect.value })
+    );
+
+    const hoursInput = this.shadowRoot.querySelector(".hours");
+    hoursInput.value = this._config.hours_to_show ?? 24;
+    hoursInput.addEventListener("change", () => {
+      const hours = Number(hoursInput.value);
+      if (Number.isFinite(hours) && hours >= 1 && hours <= 168) {
+        this._changed({ hours_to_show: hours });
+      }
+    });
+
+    const titleInput = this.shadowRoot.querySelector(".title");
+    titleInput.value = this._config.title || "";
+    titleInput.addEventListener("change", () => {
+      const title = titleInput.value.trim();
+      this._changed({ title });
+    });
+
+    this.shadowRoot.querySelector(".hint").textContent = controllers.length
+      ? "Actual and target entities are discovered from the selected controller."
+      : "Set up Terrarium Controller first, then select its controller entity.";
+  }
+
+  _changed(update) {
+    this._config = { ...this._config, ...update };
+    this._signature = undefined;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: this._config },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
 }
 
 if (!customElements.get(CARD_TYPE)) {
   customElements.define(CARD_TYPE, TerrariumConditionHistoryCard);
+}
+if (!customElements.get(`${CARD_TYPE}-editor`)) {
+  customElements.define(
+    `${CARD_TYPE}-editor`,
+    TerrariumConditionHistoryCardEditor
+  );
 }
 
 window.customCards = window.customCards || [];
@@ -534,5 +741,6 @@ if (!window.customCards.some((card) => card.type === CARD_TYPE)) {
     type: CARD_TYPE,
     name: "Terrarium Condition History",
     description: "Shows temperature and humidity history colored by heater and fan state.",
+    preview: true,
   });
 }

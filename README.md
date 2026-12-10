@@ -98,23 +98,18 @@ lovelace:
       type: module
 ```
 
-Add this card to a dashboard and replace the example entity IDs with the IDs shown in **Settings → Devices & services → Entities**:
+In a storage-mode dashboard, add **Terrarium Condition History** from the card picker. Select the controller and optionally set the title and history period in the visual editor. The card discovers its temperature, humidity, target, heater, fan, and optional mister entities from the selected controller; no entity IDs need to be copied manually.
+
+For YAML-managed dashboards, the equivalent minimal card configuration is:
 
 ```yaml
 type: custom:terrarium-condition-history-card
-title: Terrarium climate
+entity: sensor.example_terrarium_control_status
 hours_to_show: 24
-refresh_interval: 60
-temperature_entity: sensor.example_terrarium_temperature
-temperature_target_entity: number.terrarium_target_temperature
-humidity_entity: sensor.example_terrarium_humidity
-humidity_target_entity: number.terrarium_target_humidity
-heater_entity: switch.example_terrarium_heater
-fan_entity: fan.example_terrarium_ventilation
-mister_entity: switch.example_terrarium_mister # optional; omit when no mister is configured
+title: Terrarium climate # optional
 ```
 
-The target number entities are named **Target temperature** and **Target humidity** on the Terrarium Controller device. Home Assistant must record the sensor, setpoint, heater, and fan histories (and the mister history if configured) for the chart to draw them. The chart refreshes every 60 seconds by default; `hours_to_show` accepts values from 1 to 168.
+The controller status entity is named **Control status** on the Terrarium Controller device. Home Assistant must record the sensor, setpoint, heater, and fan histories (and the mister history if configured) for the chart to draw them. The chart refreshes every 60 seconds by default; `hours_to_show` accepts values from 1 to 168. Existing YAML configurations with explicit entity IDs remain supported.
 
 ## Example settings
 
