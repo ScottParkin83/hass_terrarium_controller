@@ -200,6 +200,21 @@ function unitOf(hass, entity, fallback) {
   return hass.states[entity]?.attributes?.unit_of_measurement || fallback;
 }
 
+function currentStateText(hass, entity, fallbackUnit, decimals) {
+  const current = entity ? hass.states[entity] : undefined;
+  if (!current) {
+    return "Unavailable";
+  }
+  if (current.state === "unknown" || current.state === "unavailable") {
+    return current.state;
+  }
+  const value = Number(current.state);
+  if (!Number.isFinite(value)) {
+    return current.state;
+  }
+  return `Now ${value.toFixed(decimals)} ${unitOf(hass, entity, fallbackUnit)}`;
+}
+
 function convertTemperature(value, fromUnit, toUnit) {
   if (fromUnit === toUnit) {
     return value;
@@ -385,6 +400,7 @@ class TerrariumConditionHistoryCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    this._updateCurrentValues();
     this._start();
   }
 
@@ -438,11 +454,26 @@ class TerrariumConditionHistoryCard extends HTMLElement {
         }
         .chart-title {
           margin: 0;
-          padding: 16px 18px 0;
           font-size: 0.9em;
           font-weight: 600;
           letter-spacing: 0.045em;
           text-transform: uppercase;
+        }
+        .chart-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 16px 18px 0;
+        }
+        .current-value {
+          padding: 6px 10px;
+          border: 1px solid var(--divider-color);
+          border-radius: 999px;
+          background: var(--card-background-color);
+          font-size: 0.9em;
+          font-weight: 600;
+          white-space: nowrap;
         }
         .chart { padding: 0 4px 4px; }
         .error { padding: 12px 16px; color: var(--error-color); white-space: pre-wrap; }
@@ -453,11 +484,17 @@ class TerrariumConditionHistoryCard extends HTMLElement {
         <div class="error hidden" role="alert"></div>
         <div class="charts">
           <section class="chart-panel">
-            <h2 class="chart-title">Temperature</h2>
+            <div class="chart-heading">
+              <h2 class="chart-title">Temperature</h2>
+              <span class="current-value temperature-current" aria-label="Current temperature"></span>
+            </div>
             <div class="chart temperature"></div>
           </section>
           <section class="chart-panel">
-            <h2 class="chart-title">Humidity</h2>
+            <div class="chart-heading">
+              <h2 class="chart-title">Humidity</h2>
+              <span class="current-value humidity-current" aria-label="Current humidity"></span>
+            </div>
             <div class="chart humidity"></div>
           </section>
         </div>
@@ -467,6 +504,11 @@ class TerrariumConditionHistoryCard extends HTMLElement {
     this._errorElement = this.shadowRoot.querySelector(".error");
     this._temperatureElement = this.shadowRoot.querySelector(".temperature");
     this._humidityElement = this.shadowRoot.querySelector(".humidity");
+    this._temperatureCurrentElement =
+      this.shadowRoot.querySelector(".temperature-current");
+    this._humidityCurrentElement =
+      this.shadowRoot.querySelector(".humidity-current");
+    this._updateCurrentValues();
   }
 
   _start() {
@@ -488,6 +530,7 @@ class TerrariumConditionHistoryCard extends HTMLElement {
     this._showError("");
     try {
       const settings = this._resolvedSettings();
+      this._updateCurrentValues(settings);
       this.shadowRoot.querySelector(".heading").textContent =
         this.config.title ||
         `${settings.controller_name || "Terrarium"} climate history`;
@@ -633,6 +676,38 @@ class TerrariumConditionHistoryCard extends HTMLElement {
     }
     this._errorElement.textContent = message;
     this._errorElement.classList.toggle("hidden", !message);
+  }
+
+  _updateCurrentValues(settings) {
+    if (!this._hass || !this._temperatureCurrentElement || !this._humidityCurrentElement) {
+      return;
+    }
+    let temperatureEntity;
+    let humidityEntity;
+    if (settings) {
+      temperatureEntity = settings.temperature_entity;
+      humidityEntity = settings.humidity_entity;
+    } else if (this.config.entity) {
+      const attributes =
+        this._hass.states[this.config.entity]?.attributes || {};
+      temperatureEntity = attributes.temperature_sensor_entity;
+      humidityEntity = attributes.humidity_sensor_entity;
+    } else {
+      temperatureEntity = this.config.temperature_entity;
+      humidityEntity = this.config.humidity_entity;
+    }
+    this._temperatureCurrentElement.textContent = currentStateText(
+      this._hass,
+      temperatureEntity,
+      "°C",
+      1
+    );
+    this._humidityCurrentElement.textContent = currentStateText(
+      this._hass,
+      humidityEntity,
+      "%",
+      0
+    );
   }
 
   _resolvedSettings() {
