@@ -22,6 +22,7 @@ from .const import (
     CONF_MISTER,
     CONF_MAX_HUMIDITY,
     CONF_MAX_TEMPERATURE,
+    CONF_MIN_FAN_TEMPERATURE,
     CONF_MIN_HUMIDITY,
     CONF_NAME,
     CONF_NIGHT_END,
@@ -34,6 +35,7 @@ from .const import (
     DOMAIN,
     UPDATE_INTERVAL,
 )
+from .fan_control import should_run_fan
 from .humidity_control import should_run_mister
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +59,11 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
     def set_settings(self, settings: dict) -> None:
         """Apply entry settings and supply defaults for older entries."""
         self.settings = dict(settings)
+        maximum_temperature = float(self.settings[CONF_MAX_TEMPERATURE])
+        self.settings.setdefault(
+            CONF_MIN_FAN_TEMPERATURE,
+            min(18.0, max(0.0, maximum_temperature - 0.5)),
+        )
         maximum_humidity = float(self.settings[CONF_MAX_HUMIDITY])
         humidity_band = float(self.settings[CONF_HUMIDITY_HYSTERESIS])
         self.settings.setdefault(CONF_MISTER, "")
@@ -77,6 +84,7 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         target = float(self.settings[CONF_TARGET_TEMPERATURE])
         temp_band = float(self.settings[CONF_TEMPERATURE_HYSTERESIS])
         max_temp = float(self.settings[CONF_MAX_TEMPERATURE])
+        minimum_fan_temperature = float(self.settings[CONF_MIN_FAN_TEMPERATURE])
         min_humidity = float(self.settings[CONF_MIN_HUMIDITY])
         target_humidity = float(self.settings[CONF_TARGET_HUMIDITY])
         max_humidity = float(self.settings[CONF_MAX_HUMIDITY])
@@ -119,6 +127,7 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             "temperature_upper_threshold": upper_temperature,
             "temperature_deadband": temp_band,
             "temperature_safety_cutoff": max_temp,
+            "fan_minimum_temperature": minimum_fan_temperature,
             "humidity_minimum": min_humidity,
             "humidity_target": target_humidity,
             "humidity_maximum": max_humidity,
@@ -198,7 +207,15 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
 
         temperature_cooling_request = temperature >= upper_temperature
         fan_demand = overheating or temperature_cooling_request or humidity_request
-        fan_on = overheating or (fan_demand and not night_mode_active)
+        fan_temperature_blocked = temperature < minimum_fan_temperature
+        fan_on = should_run_fan(
+            temperature,
+            minimum_fan_temperature,
+            overheating,
+            temperature_cooling_request,
+            humidity_request,
+            night_mode_active,
+        )
         mister_on = bool(self.settings[CONF_MISTER]) and should_run_mister(
             humidity,
             mister_state,
@@ -212,7 +229,11 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         # request alone must not disable heating.
 
         fan_reasons = []
-        if overheating:
+        if fan_temperature_blocked:
+            fan_reasons.append(
+                f"temperature is below the minimum fan temperature of {minimum_fan_temperature:g} °C; fan activation is blocked"
+            )
+        elif overheating:
             fan_reasons.append("maximum safety temperature reached")
         elif temperature_cooling_request:
             fan_reasons.append("temperature is above the upper control threshold")
@@ -224,7 +245,7 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
                 if humidity is None
                 else "fan is not currently needed"
             )
-        if night_mode_active and not overheating:
+        if night_mode_active and not overheating and not fan_temperature_blocked:
             fan_reasons = [
                 "night mode is active; ventilation is suppressed"
                 + (f" despite demand for {', '.join(fan_reasons)}" if fan_demand else "")
@@ -238,6 +259,10 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             humidity_reason = "Humidity is below the fan stop threshold"
         else:
             humidity_reason = "Humidity is between the fan start and stop thresholds"
+        if fan_temperature_blocked and humidity_request:
+            humidity_reason += (
+                f"; fan ventilation is blocked below {minimum_fan_temperature:g} °C"
+            )
         if night_mode_active and humidity_request and not overheating:
             humidity_reason += "; night mode is suppressing ventilation"
 
@@ -260,6 +285,12 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
             heater_reason = "Temperature is at or below the minimum heating threshold; heating stays on even while the fan runs"
         elif temperature >= upper_temperature:
             heater_reason = "Heater is off above the upper temperature threshold"
+        elif humidity_request and fan_temperature_blocked:
+            heater_reason = (
+                "Temperature is in the deadband; the heater keeps its previous on state while the fan is blocked by its minimum temperature"
+                if heater_state
+                else "Temperature is in the deadband; the heater keeps its previous off state while the fan is blocked by its minimum temperature"
+            )
         elif humidity_request:
             # A humidity fan request does not participate in heater hysteresis.
             heater_reason = (
@@ -418,6 +449,12 @@ class TerrariumCoordinator(DataUpdateCoordinator[dict]):
         ):
             raise HomeAssistantError(
                 "Maximum safe temperature must exceed target temperature plus deadband"
+            )
+        if float(updated[CONF_MIN_FAN_TEMPERATURE]) >= float(
+            updated[CONF_MAX_TEMPERATURE]
+        ):
+            raise HomeAssistantError(
+                "Minimum fan temperature must be below maximum safe temperature"
             )
         if not (
             float(updated[CONF_MIN_HUMIDITY])

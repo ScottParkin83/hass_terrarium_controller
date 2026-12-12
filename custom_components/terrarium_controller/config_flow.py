@@ -17,6 +17,7 @@ from .const import (
     CONF_MISTER,
     CONF_MAX_HUMIDITY,
     CONF_MAX_TEMPERATURE,
+    CONF_MIN_FAN_TEMPERATURE,
     CONF_MIN_HUMIDITY,
     CONF_NAME,
     CONF_NIGHT_END,
@@ -32,6 +33,9 @@ from .const import (
 
 def _schema(defaults: dict) -> vol.Schema:
     """Return a form that selects the user's entities and control limits."""
+    if CONF_MIN_FAN_TEMPERATURE not in defaults:
+        max_temperature = float(defaults.get(CONF_MAX_TEMPERATURE, 18))
+        defaults[CONF_MIN_FAN_TEMPERATURE] = min(18, max(0, max_temperature - 0.5))
     if CONF_MAX_HUMIDITY in defaults and CONF_HUMIDITY_HYSTERESIS in defaults:
         minimum = defaults.get(
             CONF_MIN_HUMIDITY,
@@ -77,6 +81,9 @@ def _schema(defaults: dict) -> vol.Schema:
             required(CONF_MAX_TEMPERATURE): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=70, step=0.5, unit_of_measurement="°C", mode=selector.NumberSelectorMode.BOX)
             ),
+            required(CONF_MIN_FAN_TEMPERATURE, 18): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0, max=50, step=0.5, unit_of_measurement="°C", mode=selector.NumberSelectorMode.BOX)
+            ),
             required(CONF_MIN_HUMIDITY): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=0, max=99, step=1, unit_of_measurement="%", mode=selector.NumberSelectorMode.BOX)
             ),
@@ -108,6 +115,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "night_times_must_differ"
             elif user_input[CONF_MAX_TEMPERATURE] <= user_input[CONF_TARGET_TEMPERATURE] + user_input[CONF_TEMPERATURE_HYSTERESIS]:
                 errors["base"] = "safety_limit_must_exceed_target"
+            elif user_input[CONF_MIN_FAN_TEMPERATURE] >= user_input[CONF_MAX_TEMPERATURE]:
+                errors["base"] = "fan_minimum_must_be_below_safety_limit"
             elif not (
                 user_input[CONF_MIN_HUMIDITY]
                 < user_input[CONF_TARGET_HUMIDITY]
@@ -152,6 +161,12 @@ class TerrariumOptionsFlow(config_entries.OptionsFlow):
                     step_id="init",
                     data_schema=_schema(defaults),
                     errors={"base": "safety_limit_must_exceed_target"},
+                )
+            if user_input[CONF_MIN_FAN_TEMPERATURE] >= user_input[CONF_MAX_TEMPERATURE]:
+                return self.async_show_form(
+                    step_id="init",
+                    data_schema=_schema(defaults),
+                    errors={"base": "fan_minimum_must_be_below_safety_limit"},
                 )
             if not (
                 user_input[CONF_MIN_HUMIDITY]

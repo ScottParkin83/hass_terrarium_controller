@@ -12,6 +12,7 @@ from .const import (
     CONF_HUMIDITY_HYSTERESIS,
     CONF_MAX_HUMIDITY,
     CONF_MAX_TEMPERATURE,
+    CONF_MIN_FAN_TEMPERATURE,
     CONF_MIN_HUMIDITY,
     CONF_NAME,
     CONF_TARGET_HUMIDITY,
@@ -24,6 +25,7 @@ from .const import (
 SETTINGS = (
     (CONF_TARGET_TEMPERATURE, "Target temperature", 0, 60, 0.5, UnitOfTemperature.CELSIUS),
     (CONF_MAX_TEMPERATURE, "Maximum safe temperature", 1, 70, 0.5, UnitOfTemperature.CELSIUS),
+    (CONF_MIN_FAN_TEMPERATURE, "Minimum fan temperature", 0, 50, 0.5, UnitOfTemperature.CELSIUS),
     (CONF_TEMPERATURE_HYSTERESIS, "Temperature deadband", 0.2, 10, 0.1, UnitOfTemperature.CELSIUS),
     (CONF_MIN_HUMIDITY, "Minimum humidity", 0, 99, 1, "%"),
     (CONF_TARGET_HUMIDITY, "Target humidity", 1, 100, 1, "%"),

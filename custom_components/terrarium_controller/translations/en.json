@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up terrarium control",
-        "description": "Choose your sensors and devices, then set temperature and humidity limits. The lower heating threshold is target minus deadband; below it, the heater stays on even if ventilation is running. Set local-time night mode hours to suppress ventilation; the maximum-temperature safety cutoff can still run the fan. Control starts automatically after setup. The fan can lower excess humidity but cannot add moisture.",
+        "description": "Choose your sensors and devices, then set temperature and humidity limits. The fan only runs at or above its minimum temperature, even for humidity ventilation. The lower heating threshold is target minus deadband; below it, the heater stays on even if ventilation is running. Set local-time night mode hours to suppress ventilation; the maximum-temperature safety cutoff can still run the fan. Control starts automatically after setup. The fan can lower excess humidity but cannot add moisture.",
         "data": {
           "name": "Terrarium name",
           "temperature_sensor": "Temperature sensor",
@@ -14,6 +14,7 @@
           "target_temperature": "Target temperature (°C)",
           "temperature_hysteresis": "Temperature deadband (°C)",
           "max_temperature": "Maximum safe temperature (°C)",
+          "min_fan_temperature": "Minimum fan temperature (°C)",
           "min_humidity": "Minimum humidity for mister (%RH)",
           "target_humidity": "Target humidity for mister (%RH)",
           "max_humidity": "Maximum humidity (%RH)",
@@ -25,6 +26,7 @@
     },
     "error": {
         "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband.",
+        "fan_minimum_must_be_below_safety_limit": "The minimum fan temperature must be below the maximum safe temperature.",
         "night_times_must_differ": "Night mode start and end times must be different.",
         "humidity_limits_must_be_ordered": "Humidity limits must satisfy minimum < target < maximum.",
         "mister_must_be_distinct": "The mister must be a different entity from the heater and fan."
@@ -34,7 +36,7 @@
     "step": {
       "init": {
         "title": "Terrarium control settings",
-        "description": "Update entity selections, control thresholds, and local-time night mode hours. Night mode suppresses ventilation except at the maximum-temperature safety cutoff. Changes take effect immediately.",
+        "description": "Update entity selections, control thresholds, and local-time night mode hours. The fan only runs at or above its minimum temperature, even for humidity ventilation. Night mode suppresses ventilation except at the maximum-temperature safety cutoff. Changes take effect immediately.",
         "data": {
           "name": "Terrarium name",
           "temperature_sensor": "Temperature sensor",
@@ -45,6 +47,7 @@
           "target_temperature": "Target temperature (°C)",
           "temperature_hysteresis": "Temperature deadband (°C)",
           "max_temperature": "Maximum safe temperature (°C)",
+          "min_fan_temperature": "Minimum fan temperature (°C)",
           "min_humidity": "Minimum humidity for mister (%RH)",
           "target_humidity": "Target humidity for mister (%RH)",
           "max_humidity": "Maximum humidity (%RH)",
@@ -56,6 +59,7 @@
     },
     "error": {
         "safety_limit_must_exceed_target": "The maximum safe temperature must be above the target temperature plus its deadband.",
+        "fan_minimum_must_be_below_safety_limit": "The minimum fan temperature must be below the maximum safe temperature.",
         "night_times_must_differ": "Night mode start and end times must be different.",
         "humidity_limits_must_be_ordered": "Humidity limits must satisfy minimum < target < maximum.",
         "mister_must_be_distinct": "The mister must be a different entity from the heater and fan."

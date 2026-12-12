@@ -7,6 +7,7 @@ Home Assistant custom integration that automatically controls a heater, ventilat
 - Maintains a configured temperature target using an on/off deadband.
 - Turns the heater off at a separately configured maximum safe temperature and runs ventilation as a safety response.
 - Runs the fan when humidity exceeds its configured maximum, then stops at the lower edge of its humidity deadband.
+- Blocks all ordinary fan activation below the configurable **Minimum fan temperature**, including humidity-driven ventilation. The maximum-temperature safety cutoff still runs the fan; the minimum must remain below that cutoff.
 - Optionally runs a mister at or below a minimum humidity, then stops when the target humidity is reached; the configured maximum humidity is a safety cutoff.
 - Also runs ventilation to cool when temperature rises above the upper edge of the temperature deadband.
 - Supports a configurable local-time night schedule that suppresses ordinary humidity and cooling ventilation. The maximum-temperature safety cutoff can still run the fan.
@@ -21,12 +22,13 @@ The fan can reduce excess humidity only when the surrounding air and enclosure c
 - Control starts automatically after setup. Add this integration only after verifying the selected entities and limits. Use the **Automatic control** switch to pause it at any time.
 - The heater is switched off if the temperature sensor is unknown, unavailable, nonnumeric, or reports an unsupported unit.
 - The heater is switched off at the configured maximum temperature; the fan is then commanded on.
+- Ordinary fan requests are blocked below the minimum fan temperature, but not at the maximum-temperature safety cutoff.
 - The mister is commanded off if either sensor is invalid, humidity reaches its configured maximum, or the maximum-temperature safety cutoff is reached.
 - Heating and ventilation are controlled independently and may run at the same time.
 - Night mode stops ordinary ventilation requests, but the fan still runs if the maximum-temperature safety cutoff is reached.
 - Heater, fan, and mister service failures are reported in the integration status and Home Assistant logs.
 - Use an independent thermostat or thermal cutoff for the heater. Software and network devices should not be the only protection against overheating or fire.
-- Choose limits for the species, enclosure, sensor placement, and equipment. Temperature and humidity thresholds have no preset values in the first setup form: enter values that are appropriate for your setup before enabling the integration.
+- Choose limits for the species, enclosure, sensor placement, and equipment. Most temperature and humidity thresholds have no preset values in the first setup form; the minimum fan temperature defaults to 18 °C. Enter values that are appropriate for your setup before enabling the integration.
 
 ## Install
 
@@ -62,6 +64,7 @@ Select:
 - a fan entity or switch connected to ventilation;
 - optionally, a fan or switch entity connected to a mister;
 - a temperature target in °C, a temperature deadband, and a maximum safe temperature;
+- a minimum temperature for fan operation (defaults to 18 °C and must be below the maximum safe temperature);
 - a minimum humidity to start the mister, a target humidity to stop it, a maximum humidity safety cutoff, and a separate humidity deadband for ventilation.
 - night mode start and end times (default 22:00–06:00 local time; overnight schedules are supported).
 
@@ -73,6 +76,7 @@ The maximum safe temperature must be above the target plus its deadband. Confirm
 | --- | --- | --- | --- |
 | Temperature at or below target minus deadband | On, unless safety cutoff is reached | Off | Humidity logic applies |
 | Temperature at or above target plus deadband | Off | On to cool | Humidity logic applies |
+| Temperature below minimum fan temperature | Temperature logic applies | Off, including humidity-driven ventilation | Humidity logic applies |
 | Temperature inside the deadband | Keep current heater state | Humidity logic applies | Humidity logic applies |
 | Humidity at or above its configured maximum | Temperature control applies independently | On, unless night mode is active | Off |
 | Humidity falls to maximum minus humidity deadband | Temperature logic resumes | Off unless cooling is needed | Humidity logic applies |
